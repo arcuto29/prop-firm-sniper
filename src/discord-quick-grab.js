@@ -1,12 +1,16 @@
 #!/usr/bin/env node
 /**
  * LUCID VAULT KEY SNIPER - QUICK GRAB MODE
+ * 
  * Ultra-fast Discord-only monitoring. Keys copied to clipboard instantly.
+ * If multiple keys are found, press ENTER to cycle to the next one.
+ * 
  * Usage: npm run grab
  */
 require('dotenv').config();
 const WebSocket = require('ws');
 const { exec } = require('child_process');
+const readline = require('readline');
 const config = require('./config');
 
 const TOKEN = config.discord.token;
@@ -16,8 +20,11 @@ const SERVERS = new Set(config.discord.servers);
 let ws = null, sequence = null, heartbeatTimer = null;
 let keysFound = 0, messagesScanned = 0;
 
+// KEY QUEUE - cycles through keys one at a time
+let keyQueue = [];
+let currentKeyIndex = 0;
+
 const KEY_PATTERNS = [
-  // LBOX keys (e.g. LBOX-6OZZCXU6QTTZX8DGYF)
   /\bLBOX-[A-Z0-9]{10,30}\b/gi,
   /\b[A-Z0-9]{4,8}-[A-Z0-9]{4,8}-[A-Z0-9]{4,8}(?:-[A-Z0-9]{4,8})?\b/gi,
   /\b(?:KEY|CODE|PROMO|LUCID|FREE|LBOX)[:\s-]+([A-Z0-9]{8,25})\b/gi,
@@ -26,7 +33,7 @@ const KEY_PATTERNS = [
   /\b[A-Z0-9]{16,32}\b/g,
 ];
 const EXCLUDE = ['example', 'sample', 'test', 'demo', 'placeholder', 'xxxx', 'your_'];
-const TRIGGERS = ['vault key', 'vault keys', 'giveaway', 'key', 'code', 'free', 'claim', 'redeem', 'drop', 'first come', 'grab', 'hurry', 'use code', 'lucid', 'vault', 'key drop'];
+const TRIGGERS = ['vault key', 'vault keys', 'giveaway', 'key', 'code', 'free', 'claim', 'redeem', 'drop', 'first come', 'grab', 'hurry', 'use code', 'lucid', 'vault', 'key drop', 'lbox'];
 
 function log(msg) { console.log(`[${new Date().toLocaleTimeString()}] ${msg}`); }
 
@@ -44,11 +51,11 @@ function playAlert() {
   else exec('paplay /usr/share/sounds/freedesktop/stereo/complete.oga 2>/dev/null || echo -e "\\a"');
 }
 
-function sendWebhook(key, author, url) {
+function sendWebhook(keys, author, url) {
   if (!config.alerts.webhookUrl) return;
   const axios = require('axios');
   axios.post(config.alerts.webhookUrl, {
-    content: `🚨 **VAULT KEY!**\n\`\`\`${key}\`\`\`\nFrom: ${author}\nLink: ${url || 'N/A'}\n**PASTE NOW!**`,
+    content: `🚨 **VAULT KEY(S) FOUND!** (${keys.length} total)\n\`\`\`\n${keys.join('\n')}\n\`\`\`\nFrom: ${author}\nLink: ${url || 'N/A'}\n**GO GO GO!**`,
     username: 'Vault Key Sniper 🔑',
   }).catch(() => {});
 }
@@ -67,6 +74,34 @@ function extractKeys(text) {
     }
   }
   return [...keys];
+}
+
+// Copy next key from queue
+function copyNextKey() {
+  if (keyQueue.length === 0) {
+    log('No keys in queue.');
+    return;
+  }
+
+  if (currentKeyIndex >= keyQueue.length) {
+    log('⚠️  No more keys! All have been tried.');
+    keyQueue = [];
+    currentKeyIndex = 0;
+    return;
+  }
+
+  const key = keyQueue[currentKeyIndex];
+  copyToClipboard(key);
+  currentKeyIndex++;
+
+  console.log('');
+  log(`📋 COPIED KEY ${currentKeyIndex}/${keyQueue.length}: ${key}`);
+  if (currentKeyIndex < keyQueue.length) {
+    log(`   ↪ Press ENTER for next key if this one doesn't work`);
+  } else {
+    log(`   ↪ That was the last key!`);
+  }
+  console.log('');
 }
 
 function handleMessage(data) {
@@ -96,24 +131,37 @@ function handleMessage(data) {
     keysFound += keys.length;
     const msgUrl = guildId ? `https://discord.com/channels/${guildId}/${channelId}/${data.id}` : '';
 
+    // Reset queue with new keys
+    keyQueue = keys;
+    currentKeyIndex = 0;
+
     console.log('\n');
     console.log('  ╔═══════════════════════════════════════════════════════╗');
-    console.log('  ║  🔑🔑🔑  VAULT KEY DETECTED - PASTE NOW!  🔑🔑🔑    ║');
+    console.log('  ║  🔑🔑🔑  VAULT KEY(S) DETECTED!  🔑🔑🔑             ║');
     console.log('  ╠═══════════════════════════════════════════════════════╣');
-    keys.forEach(k => console.log(`  ║  ${k.padEnd(51)} ║`));
+    keys.forEach((k, i) => console.log(`  ║  ${(i+1)+'. '+k).padEnd(51)} ║`));
+    console.log(`  ║                                                       ║`);
     console.log(`  ║  From: ${author.padEnd(46)} ║`);
     console.log(`  ║  Channel: ${channelId.padEnd(43)} ║`);
     if (msgUrl) console.log(`  ║  ${msgUrl.padEnd(53)} ║`);
+    console.log('  ╠═══════════════════════════════════════════════════════╣');
+    if (keys.length > 1) {
+      console.log('  ║  Press ENTER to try next key if current one fails!   ║');
+    }
     console.log('  ╚═══════════════════════════════════════════════════════╝\n');
 
-    const primaryKey = keys[0];
-    copyToClipboard(primaryKey);
+    // Copy first key immediately
+    copyToClipboard(keys[0]);
+    currentKeyIndex = 1;
     playAlert();
-    sendWebhook(primaryKey, author, msgUrl);
+    sendWebhook(keys, author, msgUrl);
 
-    log(`📋 Copied "${primaryKey}" to clipboard!`);
-    log(`🔑 NOW PASTE IT on your Vault Keys page!`);
-    log(`Total keys found: ${keysFound}`);
+    log(`📋 Copied KEY 1/${keys.length}: ${keys[0]}`);
+    log(`🔑 PASTE IT on Vault Keys page NOW!`);
+    if (keys.length > 1) {
+      log(`   ↪ Didn't work? Press ENTER for next key`);
+    }
+    log(`Total keys found this session: ${keysFound}`);
   } else if (hasTrigger) {
     const triggers = TRIGGERS.filter(t => lower.includes(t));
     log(`⚡ GIVEAWAY ACTIVITY: "${content.substring(0, 80)}..." [${triggers.join(', ')}]`);
@@ -131,7 +179,11 @@ function connect() {
       case 10: startHeartbeat(d.heartbeat_interval); identify(); break;
       case 11: break;
       case 0:
-        if (t === 'READY') { log(`✅ CONNECTED! Monitoring ${CHANNELS.size || 'ALL'} channels in ${d.guilds?.length || 0} servers`); log('Waiting for vault keys...\n'); }
+        if (t === 'READY') {
+          log(`✅ CONNECTED! Monitoring ${CHANNELS.size || 'ALL'} channels in ${d.guilds?.length || 0} servers`);
+          log('Waiting for vault keys...');
+          log('Press ENTER anytime to cycle to next key in queue\n');
+        }
         else if (t === 'MESSAGE_CREATE' || t === 'MESSAGE_UPDATE') handleMessage(d);
         break;
       case 7: reconnect(); break;
@@ -153,14 +205,26 @@ function startHeartbeat(interval) {
 function stopHeartbeat() { if (heartbeatTimer) { clearInterval(heartbeatTimer); heartbeatTimer = null; } }
 function reconnect() { stopHeartbeat(); if (ws) ws.close(); setTimeout(connect, 1000); }
 
+// ═══════════════════════════════════════════════════════
+// KEYBOARD INPUT - Press ENTER to get next key
+// ═══════════════════════════════════════════════════════
+
+const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
+rl.on('line', () => {
+  copyNextKey();
+});
+
+// ═══════════════════════════════════════════════════════
 // START
-if (!TOKEN) {
+// ═══════════════════════════════════════════════════════
+
+if (!TOKEN || TOKEN === 'your_discord_token_here') {
   console.error('\n  ❌ DISCORD_TOKEN not set! Add it to your .env file.\n');
   console.error('  How to get your token:');
   console.error('  1. Open Discord in browser (discord.com/app)');
   console.error('  2. Press F12 → Network tab');
-  console.error('  3. Send a message, find the request');
-  console.error('  4. Look for "authorization" header\n');
+  console.error('  3. Do anything in Discord, click a request');
+  console.error('  4. Look for "authorization" header value\n');
   process.exit(1);
 }
 
@@ -169,6 +233,7 @@ console.log('\n  ⚡ LUCID VAULT KEY SNIPER - QUICK GRAB ⚡');
 console.log('  ─────────────────────────────────────');
 console.log('  Ultra-fast vault key detection & auto-grab');
 console.log('  Keys are copied to clipboard INSTANTLY');
+console.log('  If key fails → press ENTER for next one');
 console.log('  Keep your Vault Keys page open & logged in!');
 console.log('  ─────────────────────────────────────\n');
 

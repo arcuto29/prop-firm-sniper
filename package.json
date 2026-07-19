@@ -6,7 +6,8 @@
   "scripts": {
     "start": "node src/index.js",
     "grab": "node src/discord-quick-grab.js",
-    "test-alert": "node src/test-alert.js"
+    "test-alert": "node src/test-alert.js",
+    "test-channel": "node src/test-channel.js"
   },
   "dependencies": {
     "axios": "^1.6.0",
