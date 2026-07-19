@@ -36,7 +36,7 @@ class KeyDetector {
     const dashes = (key.match(/-/g) || []).length;
     if (dashes >= 2 && dashes <= 4) score += 15;
 
-    const prefixes = ['LCF', 'LUCID', 'PROP', 'FREE', 'WIN', 'GIFT', 'KEY'];
+    const prefixes = ['LCF', 'LUCID', 'LBOX', 'PROP', 'FREE', 'WIN', 'GIFT', 'KEY'];
     if (prefixes.some(p => key.toUpperCase().startsWith(p))) score += 20;
 
     const phrases = ['first come', 'use this', 'grab it', 'claim now', 'hurry', 'limited'];

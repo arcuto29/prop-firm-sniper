@@ -26,10 +26,17 @@ const config = {
   },
 
   keyPatterns: [
+    // LBOX keys (e.g. LBOX-6OZZCXU6QTTZX8DGYF)
+    /\bLBOX-[A-Z0-9]{10,30}\b/gi,
+    // Generic dash-separated keys (3-4 segments)
     /\b[A-Z0-9]{4,8}-[A-Z0-9]{4,8}-[A-Z0-9]{4,8}(?:-[A-Z0-9]{4,8})?\b/gi,
-    /\b(?:KEY|CODE|PROMO|LUCID|FREE)[:\s-]+([A-Z0-9]{8,25})\b/gi,
-    /\b(?:LCF|LUCID|PROP|FREE|WIN|GIFT)[A-Z0-9-]{8,30}\b/gi,
+    // Keys after a keyword
+    /\b(?:KEY|CODE|PROMO|LUCID|FREE|LBOX)[:\s-]+([A-Z0-9]{8,25})\b/gi,
+    // Known prefixes
+    /\b(?:LCF|LUCID|LBOX|PROP|FREE|WIN|GIFT)[A-Z0-9-]{8,30}\b/gi,
+    // UUID-style
     /\b[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}\b/gi,
+    // Long alphanumeric (16+ chars)
     /\b[A-Z0-9]{16,32}\b/g,
   ],
 
@@ -39,7 +46,7 @@ const config = {
     'dropping', 'challenge', 'funded', 'account', 'prop firm', 'lucid',
     'evaluation', 'coupon', 'discount', 'winner', 'congratulations',
     'grab', 'hurry', 'limited', 'fast', 'quick', 'snag', 'use code',
-    'vault', 'key drop', 'dropping keys', 'free key',
+    'vault', 'key drop', 'dropping keys', 'free key', 'lbox',
   ],
 
   excludeWords: [

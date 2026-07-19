@@ -17,9 +17,11 @@ let ws = null, sequence = null, heartbeatTimer = null;
 let keysFound = 0, messagesScanned = 0;
 
 const KEY_PATTERNS = [
+  // LBOX keys (e.g. LBOX-6OZZCXU6QTTZX8DGYF)
+  /\bLBOX-[A-Z0-9]{10,30}\b/gi,
   /\b[A-Z0-9]{4,8}-[A-Z0-9]{4,8}-[A-Z0-9]{4,8}(?:-[A-Z0-9]{4,8})?\b/gi,
-  /\b(?:KEY|CODE|PROMO|LUCID|FREE)[:\s-]+([A-Z0-9]{8,25})\b/gi,
-  /\b(?:LCF|LUCID|PROP|FREE|WIN|GIFT)[A-Z0-9-]{8,30}\b/gi,
+  /\b(?:KEY|CODE|PROMO|LUCID|FREE|LBOX)[:\s-]+([A-Z0-9]{8,25})\b/gi,
+  /\b(?:LCF|LUCID|LBOX|PROP|FREE|WIN|GIFT)[A-Z0-9-]{8,30}\b/gi,
   /\b[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}\b/gi,
   /\b[A-Z0-9]{16,32}\b/g,
 ];
